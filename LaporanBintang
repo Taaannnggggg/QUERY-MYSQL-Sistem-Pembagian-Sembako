@@ -1,0 +1,123 @@
+-- ==========================================================
+-- SISTEM PEMBAGIAN SEMBAKO (Bintang Alfathir Daud - 054)
+-- Kumpulan Query Lengkap: DDL, DML, JOIN, VIEW, TRIGGER, 
+-- PROCEDURE, TRANSACTION, dan DCL
+-- ==========================================================
+
+-- 1. PEMBUATAN DATABASE
+CREATE DATABASE system_pem_sembako_054;
+USE system_pem_sembako_054;
+
+
+-- 2. CREATE TABLE (DDL) - BAB 4.1
+CREATE TABLE Penerima (
+    id_penerima INT PRIMARY KEY,
+    nama_penerima VARCHAR(100),
+    alamat TEXT,
+    no_kk VARCHAR(20) UNIQUE,
+    kategori VARCHAR(50)
+);
+
+CREATE TABLE Petugas (
+    id_petugas INT PRIMARY KEY,
+    nama_petugas VARCHAR(100),
+    jabatan VARCHAR(50),
+    no_telp VARCHAR(15)
+);
+
+CREATE TABLE Jenis_Sembako (
+    id_sembako INT PRIMARY KEY,
+    nama_sembako VARCHAR(50),
+    stok INT,
+    satuan VARCHAR(20)
+);
+
+CREATE TABLE Pembagian (
+    id_pembagian INT PRIMARY KEY,
+    tanggal_pembagian DATE,
+    id_penerima INT,
+    id_petugas INT,
+    FOREIGN KEY (id_penerima) REFERENCES Penerima(id_penerima),
+    FOREIGN KEY (id_petugas) REFERENCES Petugas(id_petugas)
+);
+
+CREATE TABLE Detail_Pembagian (
+    id_detail INT PRIMARY KEY,
+    id_pembagian INT,
+    id_sembako INT,
+    jumlah INT,
+    FOREIGN KEY (id_pembagian) REFERENCES Pembagian(id_pembagian),
+    FOREIGN KEY (id_sembako) REFERENCES Jenis_Sembako(id_sembako)
+);
+
+
+-- 3. INSERT DATA (DML) - BAB 4.2
+INSERT INTO Penerima VALUES (1, 'Siti Aminah', 'Jl. Merdeka No. 5', '330101010101', 'Lansia');
+INSERT INTO Petugas VALUES (1, 'Budi Santoso', 'Koordinator', '08123456789');
+INSERT INTO Jenis_Sembako VALUES (1, 'Beras', 500, 'Kg');
+INSERT INTO Pembagian VALUES (1, '2024-05-20', 1, 1);
+INSERT INTO Detail_Pembagian VALUES (1, 1, 1, 5);
+
+
+-- 4. QUERY JOIN (Multi-Table) - BAB 4.3
+SELECT p.nama_penerima, s.nama_sembako, d.jumlah, pt.nama_petugas, pb.tanggal_pembagian
+FROM Penerima p
+JOIN Pembagian pb ON p.id_penerima = pb.id_penerima
+JOIN Detail_Pembagian d ON pb.id_pembagian = d.id_pembagian
+JOIN Jenis_Sembako s ON d.id_sembako = s.id_sembako
+JOIN Petugas pt ON pb.id_petugas = pt.id_petugas;
+
+
+-- 5. AGREGASI & GROUP BY - BAB 4.4
+SELECT nama_sembako, SUM(stok) AS Total_Stok
+FROM Jenis_Sembako
+GROUP BY nama_sembako
+HAVING Total_Stok > 100;
+
+
+-- 6. VIEW - BAB 4.5
+CREATE VIEW Laporan_Lengkap AS
+SELECT p.nama_penerima, s.nama_sembako, d.jumlah
+FROM Penerima p
+JOIN Pembagian pb ON p.id_penerima = pb.id_penerima
+JOIN Detail_Pembagian d ON pb.id_pembagian = d.id_pembagian
+JOIN Jenis_Sembako s ON d.id_sembako = s.id_sembako;
+
+
+-- 7. TRIGGER (Update Stok Otomatis) - BAB 4.6
+DELIMITER //
+CREATE TRIGGER potong_stok_otomatis
+AFTER INSERT ON Detail_Pembagian
+FOR EACH ROW
+BEGIN
+    UPDATE Jenis_Sembako SET stok = stok - NEW.jumlah
+    WHERE id_sembako = NEW.id_sembako;
+END; //
+DELIMITER ;
+
+
+-- 8. STORED PROCEDURE - BAB 4.7
+DELIMITER //
+CREATE PROCEDURE TambahPenerima(
+    IN p_id INT, IN p_nama VARCHAR(100), IN p_kk VARCHAR(20)
+)
+BEGIN
+    INSERT INTO Penerima(id_penerima, nama_penerima, no_kk) VALUES (p_id, p_nama, p_kk);
+END; //
+DELIMITER ;
+
+
+-- 9. TRANSACTION (COMMIT/ROLLBACK) - BAB 4.8
+START TRANSACTION;
+UPDATE Jenis_Sembako SET stok = stok - 10 WHERE id_sembako = 1;
+-- Jika ragu: ROLLBACK;
+COMMIT;
+
+
+-- 10. DCL (HAK AKSES) - BAB 4.9 & 4.10
+CREATE USER 'petugas_sembako'@'localhost' IDENTIFIED BY 'rahasia123';
+GRANT SELECT, INSERT ON system_pem_sembako_054.* TO 'petugas_sembako'@'localhost';
+FLUSH PRIVILEGES;
+
+-- Contoh Revoke
+REVOKE DELETE ON system_pem_sembako_054.* FROM 'petugas_sembako'@'localhost';
